@@ -25,6 +25,18 @@ Douswitch est une version renommée d'Eden (commit `e6bedeeef9`, décembre 2026)
 
 Tout le travail d'émulation vient du projet Eden et, avant lui, de yuzu. Merci à leurs contributeurs.
 
+## Interface console
+
+Au lancement, Douswitch s'ouvre en plein écran sur un menu de type console, entièrement pilotable à la manette (ou au clavier et à la souris) :
+
+- **Accueil** : les jeux, du plus récemment joué au plus ancien, avec leur temps de jeu ; profil, horloge et manette connectée en haut.
+- **Mode joueur** (par défaut) : uniquement ce qui sert à jouer. Le **mode développeur** (*Paramètres → Mode développeur*) débloque les paramètres avancés d'Eden, tous les menus, le multijoueur et l'interface classique.
+- **Manettes** : joueurs actifs, manette utilisée, type de manette, vibrations et changement des boutons, sans ouvrir de fenêtre.
+- **Sauvegardes** : compatibilité [Ludusavi](https://github.com/mtkennerly/ludusavi). Les jeux Douswitch apparaissent dans Ludusavi ; copie et restauration des sauvegardes depuis la console, et copie automatique en quittant un jeu.
+- **Mises à jour** : Douswitch vérifie au démarrage s'il existe une nouvelle version sur GitHub et l'installe en un clic (*Paramètres → À propos et mises à jour*). Deux canaux : **Publique** (les versions) et **Bêta** (les pré-versions aussi).
+
+En jeu : **L + Plus + Moins** revient au menu.
+
 ## Téléchargement
 
 Les exécutables Windows x64 sont disponibles dans les [Releases](../../releases).

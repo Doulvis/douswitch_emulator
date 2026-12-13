@@ -92,7 +92,7 @@ GameList::GameList(FileSys::VirtualFilesystem vfs_, FileSys::ManualContentProvid
                 if (QApplication::activePopupWidget() || QApplication::activeModalWidget()) {
                     return;
                 }
-                if (!this->isActiveWindow()) {
+                if (!this->isActiveWindow() || !this->isVisible()) {
                     return;
                 }
                 QKeyEvent* event = new QKeyEvent(QEvent::KeyPress, key, Qt::NoModifier);
@@ -102,7 +102,7 @@ GameList::GameList(FileSys::VirtualFilesystem vfs_, FileSys::ManualContentProvid
     connect(
         controller_navigation, &ControllerNavigation::TriggerContextMenu, this,
         [this] {
-            if (system.IsPoweredOn() || !isActiveWindow() || QApplication::activePopupWidget() ||
+            if (system.IsPoweredOn() || !isActiveWindow() || !isVisible() || QApplication::activePopupWidget() ||
                 QApplication::activeModalWidget() || controller_context_menu) {
                 return;
             }
@@ -483,6 +483,10 @@ void GameList::PopupContextMenu(const QPoint& menu_location) {
     controller_context_menu = &context_menu;
     context_menu.exec(m_currentView->viewport()->mapToGlobal(menu_location));
     controller_context_menu = nullptr;
+}
+
+void GameList::FillGameMenu(QMenu& menu, u64 program_id, const std::string& path) {
+    AddGamePopup(menu, program_id, path);
 }
 
 void GameList::AddGamePopup(QMenu& context_menu, u64 program_id, const std::string& path) {

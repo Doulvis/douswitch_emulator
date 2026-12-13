@@ -51,6 +51,14 @@
 #endif
 
 class QtConfig;
+namespace Douswitch {
+class Home;
+class Pad;
+class DialogNav;
+class Ludusavi;
+class Updater;
+enum class Button;
+} // namespace Douswitch
 class EmuThread;
 class GameList;
 class GImageInfo;
@@ -788,6 +796,26 @@ private:
     QString overlay_edit_text;
     /// The player whose tab the next settings dialog opens on (-1: as usual)
     int open_player_tab = -1;
+
+    // Douswitch console interface (main_window_douswitch.cpp)
+    void SetupDouswitch();
+    void SetConsoleMode(bool on);
+    void ApplyConsoleVisibility();
+    void ApplyConsoleFullscreen();
+    void OnDouswitchButton(Douswitch::Button button);
+    Douswitch::Home* douswitch_home = nullptr;
+    Douswitch::Pad* douswitch_pad = nullptr;
+    Douswitch::DialogNav* douswitch_nav = nullptr;
+    Douswitch::Ludusavi* douswitch_ludusavi = nullptr;
+    Douswitch::Updater* douswitch_updater = nullptr;
+    void DouswitchCheckUpdate(bool quiet);
+    void DouswitchInstallUpdate();
+    /// The game started from the console interface, for the copy of its save when it stops
+    QString douswitch_running_title;
+    u64 douswitch_running_id = 0;
+    void OnDouswitchEmulationStopped();
+    QAction* action_console_mode = nullptr;
+    bool console_was_maximized = true;
     /// Under gamescope, makes a window fill the screen (see the definition)
     void FitToScreenUnderGamescope(QWidget* window);
     void RenderControllerOverlay();

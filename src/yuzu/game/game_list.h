@@ -76,6 +76,8 @@ public:
     void SetFilterFocus();
     void SetFilterVisible(bool visibility);
     bool IsEmpty() const;
+    /// Fills a menu with the per-game actions of the context menu
+    void FillGameMenu(QMenu& menu, u64 program_id, const std::string& path);
 
     void PopulateAsync(QVector<UISettings::GameDir>& game_dirs);
 

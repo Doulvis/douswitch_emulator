@@ -884,6 +884,10 @@ MainWindow::MainWindow(bool has_broken_vulkan, const QString &message, const QSt
     // Set up game list mode checkboxes.
     SetGameListMode(UISettings::values.game_list_mode.GetValue());
 
+    // Douswitch: start in the console interface if it was left on
+    QTimer::singleShot(0, this,
+                       [this] { SetConsoleMode(UISettings::values.douswitch_console.GetValue()); });
+
     // make sure menubar has the arrow cursor instead of inheriting from this
     ui->menubar->setCursor(QCursor());
     statusBar()->setCursor(QCursor());
@@ -1360,6 +1364,8 @@ void MainWindow::InitializeWidgets() {
     loading_screen = new LoadingScreen(this);
     loading_screen->hide();
     ui->horizontalLayout->addWidget(loading_screen);
+
+    SetupDouswitch();
     connect(loading_screen, &LoadingScreen::Hidden, this, [&] {
         loading_screen->Clear();
         if (emulation_running) {
@@ -7467,6 +7473,13 @@ void MainWindow::PollCheatOverlayFocus() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // Douswitch: whatever shows the classic widgets again, the console interface stays
+    if (douswitch_home && event->type() == QEvent::Show &&
+        UISettings::values.douswitch_console.GetValue() &&
+        (watched == game_list || watched == game_list_placeholder || watched == ui->menubar ||
+         watched == statusBar() || watched == loading_screen || watched == render_window)) {
+        QTimer::singleShot(0, this, &MainWindow::ApplyConsoleVisibility);
+    }
     // The cheats over the game take the mouse over their panel (top right)
     if (watched == render_window && cheat_overlay &&
         cheat_overlay->HandleMouse(event, *render_window)) {
@@ -8160,6 +8173,7 @@ void MainWindow::OnEmulationStopped() {
     emulation_running = false;
 
     discord_rpc->Update();
+    OnDouswitchEmulationStopped();
     Common::FeralGamemode::Stop();
 
     // The emulation is stopped, so closing the window or not does not matter anymore

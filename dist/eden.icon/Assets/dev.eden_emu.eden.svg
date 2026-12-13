@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6D28D9"/>
-      <stop offset="1" stop-color="#0EA5E9"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
-  <path fill="#fff" fill-rule="evenodd"
-        d="M290 240H500A272 272 0 0 1 500 784H290Z M400 350H500A162 162 0 0 1 500 674H400Z"/>
-  <circle cx="531" cy="512" r="100" fill="#fff"/>
+  <rect width="1024" height="1024" rx="220" fill="#0F1015"/>
+  <path fill="#2F6AFF" d="M207 278H298A20 20 0 0 1 318 298V722A20 20 0 0 1 298 742H207A90 90 0 0 1 117 652V368A90 90 0 0 1 207 278Z"/>
+  <path fill="#2F6AFF" d="M726 278H817A90 90 0 0 1 907 368V652A90 90 0 0 1 817 742H726A20 20 0 0 1 706 722V298A20 20 0 0 1 726 278Z"/>
+  <rect x="344" y="278" width="336" height="464" rx="18" fill="#FDEFD2"/>
+  <polygon points="457,406 457,625 629,516" fill="#2F6AFF" stroke="#2F6AFF" stroke-width="24" stroke-linejoin="round"/>
+  <circle cx="406" cy="351" r="18" fill="#F3C063"/>
+  <circle cx="614" cy="680" r="14" fill="#F3C063"/>
+  <circle cx="216" cy="428" r="47" fill="#FDEFD2"/>
+  <rect x="166" y="583" width="100" height="40" rx="12" fill="#fff"/>
+  <rect x="196" y="553" width="40" height="100" rx="12" fill="#fff"/>
+  <circle cx="808" cy="384" r="22" fill="#F3C063"/>
+  <circle cx="764" cy="426" r="20" fill="#fff"/>
+  <circle cx="852" cy="426" r="20" fill="#fff"/>
+  <circle cx="808" cy="468" r="20" fill="#fff"/>
+  <circle cx="808" cy="603" r="47" fill="#FDEFD2"/>
 </svg>

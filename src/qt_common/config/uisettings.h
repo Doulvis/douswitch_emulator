@@ -98,6 +98,17 @@ struct Values {
 
     Setting<bool> single_window_mode{linkage, true, "singleWindowMode", Category::Ui};
     Setting<bool> fullscreen{linkage, false, "fullscreen", Category::Ui};
+    // Douswitch console interface (home menu driven by the controller)
+    Setting<bool> douswitch_console{linkage, true, "douswitchConsole", Category::Ui};
+    Setting<bool> douswitch_fullscreen{linkage, true, "douswitchFullscreen", Category::Ui};
+    Setting<bool> douswitch_sounds{linkage, true, "douswitchSounds", Category::Ui};
+    Setting<bool> douswitch_dev_mode{linkage, false, "douswitchDevMode", Category::Ui};
+    Setting<bool> douswitch_ludusavi{linkage, false, "douswitchLudusavi", Category::Ui};
+    Setting<bool> douswitch_ludusavi_auto{linkage, true, "douswitchLudusaviAuto", Category::Ui};
+    Setting<std::string> douswitch_ludusavi_path{linkage, {}, "douswitchLudusaviPath",
+                                                 Category::Ui};
+    Setting<bool> douswitch_update_auto{linkage, true, "douswitchUpdateAuto", Category::Ui};
+    Setting<bool> douswitch_update_beta{linkage, false, "douswitchUpdateBeta", Category::Ui};
     Setting<bool> show_filter_bar{linkage, true, "showFilterBar", Category::Ui};
     Setting<bool> show_status_bar{linkage, true, "showStatusBar", Category::Ui};
 

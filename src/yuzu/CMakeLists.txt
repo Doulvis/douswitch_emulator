@@ -212,6 +212,25 @@ add_executable(yuzu
     util/clickable_label.h
     util/controller_navigation.cpp
     util/controller_navigation.h
+    douswitch/controllers.cpp
+    douswitch/controllers.h
+    douswitch/dialog_nav.cpp
+    douswitch/dialog_nav.h
+    douswitch/home.cpp
+    douswitch/home.h
+    douswitch/input_text.cpp
+    douswitch/input_text.h
+    douswitch/ludusavi.cpp
+    douswitch/ludusavi.h
+    main_window_douswitch.cpp
+    douswitch/pad.cpp
+    douswitch/pad.h
+    douswitch/saves.cpp
+    douswitch/saves.h
+    douswitch/sounds.cpp
+    douswitch/sounds.h
+    douswitch/updater.cpp
+    douswitch/updater.h
     util/limitable_input_dialog.cpp
     util/limitable_input_dialog.h
     util/gamescope.cpp
