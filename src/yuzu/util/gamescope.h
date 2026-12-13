@@ -5,14 +5,14 @@
 
 class QWidget;
 
-// Steam's Game Mode runs Eden under gamescope, which shows one window at a time, scaled to fit
+// Steam's Game Mode runs Douswitch under gamescope, which shows one window at a time, scaled to fit
 // the screen, with no title bars, and only one popup over it
 namespace Gamescope {
 
-/// Whether Eden runs under gamescope
+/// Whether Douswitch runs under gamescope
 bool IsRunningUnder();
 
-/// Under gamescope only: fits Eden's dialogs and menus to how gamescope shows windows
+/// Under gamescope only: fits Douswitch's dialogs and menus to how gamescope shows windows
 /// (see gamescope.cpp). `main` is the main window.
 void FitDialogsAndMenus(QWidget* main);
 

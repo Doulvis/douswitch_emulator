@@ -8,7 +8,7 @@
 
 // yuzu data directories
 
-inline constexpr const char *EDEN_DIR = "eden";
+inline constexpr const char *EDEN_DIR = "douswitch";
 inline constexpr const char *PORTABLE_DIR = "user";
 
 // Sub-directories contained within a yuzu data directory
@@ -39,6 +39,6 @@ inline constexpr const char *SUYU_DIR = "suyu";
 inline constexpr const char *RYUJINX_DIR = "Ryujinx";
 
 // yuzu-specific files
-inline constexpr const char *LOG_FILE = "eden_log.txt";
+inline constexpr const char *LOG_FILE = "douswitch_log.txt";
 inline constexpr const char *LOSSLESS_DLL_FILE = "Lossless.dll";
 inline constexpr const char *LOSSLESS_CACHE_FILE = "lsfg_spirv.cache";

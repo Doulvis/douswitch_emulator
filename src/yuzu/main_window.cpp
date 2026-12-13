@@ -1713,7 +1713,7 @@ void MainWindow::InitializeHotkeys() {
 
     LinkActionShortcut(ui->action_Load_File, QStringLiteral("Load File"));
     LinkActionShortcut(ui->action_Load_Amiibo, QStringLiteral("Load/Remove Amiibo"));
-    LinkActionShortcut(ui->action_Exit, QStringLiteral("Exit Eden"));
+    LinkActionShortcut(ui->action_Exit, QStringLiteral("Exit Douswitch"));
     LinkActionShortcut(ui->action_Restart, QStringLiteral("Restart Emulation"));
     LinkActionShortcut(ui->action_Pause, QStringLiteral("Continue/Pause Emulation"));
     LinkActionShortcut(ui->action_Stop, QStringLiteral("Stop Emulation"));
@@ -4789,7 +4789,7 @@ void MainWindow::ApplyConsoleControllerMode() {
     if (closing) {
         return;
     }
-    // A tick longer than 250ms means a controller or the system held Eden up: always logged
+    // A tick longer than 250ms means a controller or the system held Douswitch up: always logged
     struct SlowCheckWarning {
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
         ~SlowCheckWarning() {
@@ -4863,7 +4863,7 @@ void MainWindow::ApplyConsoleControllerMode() {
         const JoystickApiLock lock;
         int count = 0;
         SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        // Steam's virtual pads around (none when Steam Input is off for Eden)
+        // Steam's virtual pads around (none when Steam Input is off for Douswitch)
         Common::GetControllerConsoleState().steam_pads_present =
             std::any_of(ids, ids + count, [](SDL_JoystickID id) { return IsSteamVirtualPad(id); });
         for (int i = 0; i < count; ++i) {
@@ -5336,7 +5336,7 @@ void MainWindow::ApplyConsoleControllerMode() {
         }
     }
 
-    // Turn Off: Eden disconnects a Bluetooth controller (most turn off); it sits out until it
+    // Turn Off: Douswitch disconnects a Bluetooth controller (most turn off); it sits out until it
     // reconnects, and the next controller to connect takes the player
     {
         // (By the controller, see BluetoothKey)
@@ -7838,7 +7838,7 @@ bool MainWindow::LoadROM(const QString& filename, Service::AM::FrontendAppletPar
             tr("You are using the deconstructed ROM directory format for this game, which is an "
                "outdated format that has been superseded by others such as NCA, NAX, XCI, or "
                "NSP. Deconstructed ROM directories lack icons, metadata, and update "
-               "support.<br>For an explanation of the various Switch formats Eden supports, "
+               "support.<br>For an explanation of the various Switch formats Douswitch supports, "
                "out our user handbook. This message will not be shown again."));
     }
 
@@ -7908,7 +7908,7 @@ bool MainWindow::SelectAndSetCurrentUser(
 
 void MainWindow::BootGame(const QString& filename, Service::AM::FrontendAppletParameters params,
                           StartGameType type) {
-    LOG_INFO(Frontend, "Eden starting...");
+    LOG_INFO(Frontend, "Douswitch starting...");
 
     if (params.program_id == 0 ||
         params.program_id > static_cast<u64>(Service::AM::AppletProgramId::MaxProgramId)) {
@@ -10539,8 +10539,8 @@ bool MainWindow::ConfirmClose() {
         UISettings::values.confirm_before_stopping.GetValue() == ConfirmStop::Ask_Based_On_Game)
         return true;
 
-    const auto text = tr("Are you sure you want to close Eden?");
-    return question(this, tr("Eden"), text);
+    const auto text = tr("Are you sure you want to close Douswitch?");
+    return question(this, tr("Douswitch"), text);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
@@ -10548,7 +10548,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         event->ignore();
         return;
     }
-    // Debug Probes: who was which player when Eden closed
+    // Debug Probes: who was which player when Douswitch closed
     if (Common::ControllerProbes() && !overlay_rows.empty()) {
         std::string players_now;
         for (const auto& row : overlay_rows) {
@@ -10643,7 +10643,7 @@ bool MainWindow::ConfirmChangeGame() {
 
     // Use custom question to link controller navigation
     return question(
-        this, tr("Eden"),
+        this, tr("Douswitch"),
         tr("Are you sure you want to stop the emulation? Any unsaved progress will be lost."),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
 }
@@ -10652,10 +10652,10 @@ bool MainWindow::ConfirmForceLockedExit() {
     if (QtCommon::emu_thread == nullptr)
         return true;
 
-    const auto text = tr("The currently running application has requested Eden to not exit.\n\n"
+    const auto text = tr("The currently running application has requested Douswitch to not exit.\n\n"
                          "Would you like to bypass this and exit anyway?");
 
-    return question(this, tr("Eden"), text);
+    return question(this, tr("Douswitch"), text);
 }
 
 void MainWindow::RequestGameExit() {

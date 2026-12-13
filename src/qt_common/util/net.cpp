@@ -373,7 +373,7 @@ void DownloadAsset(const Common::Net::Asset& asset) {
         // request the user to keep the old version or not...
         auto button = QtCommon::Frontend::Question(
             tr("Download Complete"),
-            tr("Would you like to keep the old version of Eden in a separate folder (%1)?")
+            tr("Would you like to keep the old version of Douswitch in a separate folder (%1)?")
                 .arg(QString::fromStdString(oldDir.filename().string())));
 
         const auto qstaging = QString::fromStdString(stagingDir.string());

@@ -356,7 +356,7 @@ void ConfigureInput::Initialize(InputCommon::InputSubsystem* input_subsystem,
         if (tabs) {
             const bool controls_page = tabs->indexOf(player_tabs[0]) >= 0;
             tabs_editable = automatic && engine_active && controls_page && several;
-            // Under the dark themes Qt's drag would show the theme's tab: Eden drags it instead
+            // Under the dark themes Qt's drag would show the theme's tab: Douswitch drags it instead
             tabs->setMovable(tabs_editable && !UISettings::IsDarkTheme());
             // Pill tabs in the players' colours (the tab bar is shared with the dialog's other
             // pages: only on this page)

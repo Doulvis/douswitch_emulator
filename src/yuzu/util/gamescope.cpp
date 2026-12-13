@@ -98,7 +98,7 @@ public:
                 }
             });
         }
-        // Eden's own overlays over the game (software keyboard, applet messages) size and place
+        // Douswitch's own overlays over the game (software keyboard, applet messages) size and place
         // themselves over it
         if (widget->windowType() != Qt::Dialog || widget->isFullScreen() ||
             (widget->windowFlags() & Qt::FramelessWindowHint)) {
@@ -463,7 +463,7 @@ bool IsRunningUnder() {
 }
 
 // Opening a folder starts the desktop's file manager, which can't show under gamescope (in Game
-// Mode it doesn't even reach a display): folders and files open in Eden's own file browser
+// Mode it doesn't even reach a display): folders and files open in Douswitch's own file browser
 class FolderBrowser final : public QObject {
     Q_OBJECT
 

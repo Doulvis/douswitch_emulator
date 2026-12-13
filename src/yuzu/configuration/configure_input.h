@@ -57,7 +57,7 @@ public:
                            const QWidget* widget) const override;
 };
 
-/// Under Eden's dark themes the style sheet draws the tabs: this layer paints the player tabs'
+/// Under Douswitch's dark themes the style sheet draws the tabs: this layer paints the player tabs'
 /// bubbles instead
 class PlayerTabOverlay : public QWidget {
 public:
@@ -102,7 +102,7 @@ private:
     void FinishTabDrag();
     /// The players' new order, as their tabs were dropped: the controllers move to match
     void ApplyDroppedOrder(const std::vector<int>& dropped, int dragged_player);
-    /// Eden's own drag of a player tab, under the dark themes (Qt's would be the theme's tab)
+    /// Douswitch's own drag of a player tab, under the dark themes (Qt's would be the theme's tab)
     bool DragPlayerTab(QEvent* event);
     /// The arrows on each player tab, swapping with the player before or after it
     void UpdateTabArrows();
@@ -144,7 +144,7 @@ private:
     QPointer<PlayerTabOverlay> tab_overlay;
     /// The players can be reordered from their tabs (the automatic modes, on this page)
     bool tabs_editable = false;
-    /// Eden's own tab drag: the tab pressed, where, and whether it is being dragged
+    /// Douswitch's own tab drag: the tab pressed, where, and whether it is being dragged
     int own_drag_index = -1;
     int own_drag_press_x = 0;
     bool own_dragging = false;

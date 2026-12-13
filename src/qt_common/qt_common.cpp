@@ -232,14 +232,14 @@ void Init(QWidget* root) {
     const auto description = std::string(Common::g_scm_desc);
     const auto build_id = std::string(Common::g_build_id);
 
-    const auto yuzu_build = std::format("Eden Development Build | {}-{}", branch_name, description);
+    const auto yuzu_build = std::format("Douswitch Development Build | {}-{}", branch_name, description);
     const auto override_build = std::vformat(std::string_view(Common::g_title_bar_format_idle),
                                              std::make_format_args(build_id));
     const auto yuzu_build_version = override_build.empty() ? yuzu_build : override_build;
     const auto processor_count = std::thread::hardware_concurrency();
 
     // info logging
-    LOG_INFO(Frontend, "Eden Version: {}", yuzu_build_version);
+    LOG_INFO(Frontend, "Douswitch Version: {}", yuzu_build_version);
     LogRuntimes();
 #ifdef ARCHITECTURE_x86_64
     const auto& caps = Common::g_cpu_caps;
@@ -355,8 +355,8 @@ static void OverrideWindowsFont() {
 
 void SetupApplication() {
     // Init settings params
-    QCoreApplication::setOrganizationName(QStringLiteral("eden"));
-    QCoreApplication::setApplicationName(QStringLiteral("eden"));
+    QCoreApplication::setOrganizationName(QStringLiteral("douswitch"));
+    QCoreApplication::setApplicationName(QStringLiteral("douswitch"));
 
 #ifdef __unix__
     // Set the DISPLAY variable in order to open web browsers

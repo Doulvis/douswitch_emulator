@@ -624,7 +624,7 @@ void CheatOverlay::RunScan(bool first) {
     if (mem_busy) {
         return;
     }
-    // Said on the panel first: the scan holds Eden's window while it runs, but the game keeps
+    // Said on the panel first: the scan holds Douswitch's window while it runs, but the game keeps
     // drawing the panel as it was
     mem_busy = true;
     mem_status = first ? QObject::tr("Searching the game's memory\u2026")

@@ -87,7 +87,7 @@ inline constexpr std::string_view internal_lookup(const StringKey& key) {
         {FwInstallFailedCopy, QT_TR_NOOP("One or more firmware files failed to copy into NAND.")},
         {FwInstallFailedCorrupted, QT_TR_NOOP("Firmware installation cancelled, firmware may be in "
                                               "a bad state or corrupted. Restart "
-                                              "Eden or re-install firmware.")},
+                                              "Douswitch or re-install firmware.")},
 
         {FwCheckErrorFirmwareMissing,
          QT_TR_NOOP(
@@ -98,9 +98,9 @@ inline constexpr std::string_view internal_lookup(const StringKey& key) {
 
         // migrator
         {MigrationPromptPrefix,
-         QT_TR_NOOP("Eden has detected user data for the following emulators:")},
+         QT_TR_NOOP("Douswitch has detected user data for the following emulators:")},
         {MigrationPrompt,
-         QT_TR_NOOP("Would you like to migrate your data for use in Eden?\n"
+         QT_TR_NOOP("Would you like to migrate your data for use in Douswitch?\n"
                     "Select the corresponding button to migrate data from that emulator.\n"
                     "This may take a while.")},
         {MigrationTooltipClearShader, QT_TR_NOOP("Clearing shader cache is recommended for all "
@@ -113,7 +113,7 @@ inline constexpr std::string_view internal_lookup(const StringKey& key) {
          QT_TR_NOOP("Deletes the old data directory.\nThis is recommended on "
                     "devices with space constraints.")},
         {MigrationTooltipLinkOld,
-         QT_TR_NOOP("Creates a filesystem link between the old directory and Eden directory.\n"
+         QT_TR_NOOP("Creates a filesystem link between the old directory and Douswitch directory.\n"
                     "This is recommended if you want to share data between emulators.")},
 
         // why am I writing these comments again

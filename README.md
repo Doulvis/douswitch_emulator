@@ -5,85 +5,44 @@
 # SPDX-FileCopyrightText: 2018 yuzu Emulator Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 -->
-<!-- lang: en-GB -->
 
 <h1 align="center">
+  <img src="./dist/qt_themes/default/icons/256x256/eden.png" alt="Douswitch" width="160">
   <br>
-  <a href="https://git.eden-emu.dev/eden-emu/eden"><img src="./dist/qt_themes/default/icons/256x256/eden.png" alt="Eden" width="200"></a>
-  <br>
-  <b>Eden</b>
-  <br>
+  <b>Douswitch</b>
 </h1>
 
-<h4 align="center"><b>Eden</b> is a free and open-source (FOSS) Switch 1 emulator started by developer Camille LaVey.
-<br>
-Written in C++, with builds for Windows, Linux, macOS, Android, FreeBSD and more.
-</h4>
+<h4 align="center">Douswitch est un émulateur Switch 1 libre et open source, dérivé d'<a href="https://git.eden-emu.dev/eden-emu/eden">Eden</a>.</h4>
 
-<p align="center">
-    </a>
-    <a href="https://discord.gg/HstXbPch7X">
-        <img src="https://img.shields.io/discord/1367654015269339267?color=5865F2&label=Eden&logo=discord&logoColor=white"
-            alt="Discord">
-    </a>
-    <a href="https://stt.gg/qKgFEAbH">
-        <img src="https://img.shields.io/revolt/invite/qKgFEAbH?color=d61f3a&label=Stoat"
-            alt="Stoat">
-    </a>
-</p>
+## À propos
 
-<p align="center">
-  <a href="#compatibility">Compatibility</a> |
-  <a href="#contribute">Contribute</a> |
-  <a href="#building">Building</a> |
-  <a href="#download">Download</a> |
-  <a href="#license">License</a>
-</p>
+Douswitch est une version renommée d'Eden (commit `e6bedeeef9`, décembre 2026) :
 
-## Compatibility
+- nom de l'application, titre de fenêtre et messages : **Douswitch** ;
+- exécutables : `douswitch.exe`, `douswitch-cli.exe`, `douswitch-room.exe`, `douswitch-updater.exe` ;
+- dossier de données séparé (`%APPDATA%\douswitch` sous Windows), pour ne pas se mélanger avec une installation d'Eden ;
+- nouvelle icône.
 
-The emulator is capable of running most commercial games at full speed, provided you meet the necessary hardware requirements.
+Tout le travail d'émulation vient du projet Eden et, avant lui, de yuzu. Merci à leurs contributeurs.
 
-A list of supported games will be available in future. Please be patient.
+## Téléchargement
 
-Check out our [website](https://eden-emu.dev) for the latest news on exciting features, monthly progress reports, and more!
+Les exécutables Windows x64 sont disponibles dans les [Releases](../../releases).
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/eden-emulator.svg)](https://repology.org/project/eden-emulator/versions)
+Douswitch ne fournit ni jeux, ni firmware, ni clés : vous devez les extraire de votre propre console.
 
-## Contribute
+## Compiler sous Windows
 
-To contribute to Eden; be it financially, code, bug reports, or otherwise, see our [Contributing guidelines](./CONTRIBUTING.md).
+Prérequis : Visual Studio 2026 Build Tools (charge « Développement Desktop en C++ » + « Outils Clang C++ pour Windows »), CMake ≥ 4.4, Ninja, Python 3 et le Vulkan SDK.
 
-## Documentation
+```bat
+tools\windows\build-douswitch.cmd
+```
 
-We have a user manual! See our [User Handbook](./docs/user/README.md).
+Les exécutables sont produits dans `build\bin`. Le build télécharge lui-même Qt et les autres dépendances.
 
-## Building
+Pour les autres plateformes, voir la [documentation de compilation d'Eden](docs/Build.md).
 
-See the [General Build Guide](docs/Build.md)
+## Licence
 
-For information on provided development tooling, see the [Tools directory](./tools)
-
-## Download
-
-You can download the latest releases from [our release page](https://git.eden-emu.dev/eden-emu/eden/releases).
-
-Save us some bandwidth! We have [mirrors available](./docs/user/ThirdParty.md#mirrors) as well.
-
-## License
-
-Eden is licensed under the GPLv3 (or any later version). Refer to the [LICENSE.txt](https://git.eden-emu.dev/eden-emu/eden/src/branch/master/LICENSE.txt) file.
-
-## Special thanks
-
-Super special thanks to Cloudflare for preventing the git server from blowing up.
-
-- Yuzu
-- Ryujinx
-- Sudachi
-- Citron
-- Torzu
-- Suyu
-- Ryubing
-
-And everyone who continues or had contributed to the project! <3
+Douswitch, comme Eden, est distribué sous licence [GPLv3 ou ultérieure](LICENSE.txt). Certains fichiers sont sous d'autres licences compatibles : voir leurs en-têtes et le dossier [LICENSES](LICENSES).

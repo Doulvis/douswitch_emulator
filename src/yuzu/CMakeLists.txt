@@ -250,7 +250,7 @@ add_executable(yuzu
     game/carousel.h game/carousel.cpp
 )
 
-set_target_properties(yuzu PROPERTIES OUTPUT_NAME "eden")
+set_target_properties(yuzu PROPERTIES OUTPUT_NAME "douswitch")
 
 if (YUZU_CRASH_DUMPS)
     target_sources(yuzu PRIVATE
@@ -482,7 +482,7 @@ create_target_directory_groups(yuzu)
 # Small updater shim.
 if (WIN32 AND ENABLE_UPDATE_CHECKER)
     add_executable(updater updater/updater.cpp)
-    set_target_properties(updater PROPERTIES OUTPUT_NAME "eden-updater")
+    set_target_properties(updater PROPERTIES OUTPUT_NAME "douswitch-updater")
     target_link_libraries(updater PRIVATE Boost::process Boost::asio ws2_32)
 
     RemovePGO(updater)
