@@ -118,6 +118,14 @@ QVector<MenuEntry> NotReady(const SavesContext& c) {
     return entries;
 }
 
+/// Asks Ludusavi for the backups in the background if they may have changed: the page shows
+/// what is known and fills itself in when the answer comes (it took a second, the interface
+/// stayed frozen meanwhile)
+void RefreshBackups(const SavesContext& c) {
+    Home* home = c.home;
+    c.ludusavi->RefreshBackups([home] { home->RefreshPage(); });
+}
+
 QString CountText(const QVector<Ludusavi::Backup>& backups) {
     if (backups.isEmpty()) {
         return QObject::tr("Aucune copie");
@@ -149,7 +157,12 @@ QVector<MenuEntry> GameSavesMenu(const SavesContext& c, const GameEntry& game) {
     now.activate = [c, name] { RunBackUp(c, {name}); };
     entries << now;
 
-    const auto backups = c.ludusavi->ListBackups().value(name);
+    RefreshBackups(c);
+    if (!c.ludusavi->BackupsKnown()) {
+        entries << Info(QObject::tr("Recherche des copies…"));
+        return entries;
+    }
+    const auto backups = c.ludusavi->KnownBackups().value(name);
     if (backups.isEmpty()) {
         entries << Info(QObject::tr("Aucune copie pour l'instant"));
         return entries;
@@ -234,7 +247,9 @@ QVector<MenuEntry> SavesMenu(const SavesContext& c) {
     };
     entries << all;
 
-    const auto backups = c.ludusavi->ListBackups();
+    RefreshBackups(c);
+    const bool known = c.ludusavi->BackupsKnown();
+    const auto& backups = c.ludusavi->KnownBackups();
     for (const GameEntry& game : games) {
         if (game.program_id == 0) {
             continue;
@@ -242,7 +257,8 @@ QVector<MenuEntry> SavesMenu(const SavesContext& c) {
         MenuEntry entry;
         entry.label = game.title;
         entry.icon = game.icon;
-        entry.detail = CountText(backups.value(c.ludusavi->NameFor({game.title, game.program_id})));
+        entry.detail = known ? CountText(backups.value(c.ludusavi->NameFor({game.title, game.program_id})))
+                             : QObject::tr("Recherche…");
         entry.submenu = [c, game] { return GameSavesMenu(c, game); };
         entries << entry;
     }

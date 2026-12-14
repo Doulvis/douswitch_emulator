@@ -15,7 +15,7 @@ class QProcess;
 namespace Douswitch {
 
 /// Douswitch's version, as its GitHub releases are tagged (v1.1.0, v1.2.0-beta...)
-inline constexpr char AppVersion[] = "1.1.0";
+inline constexpr char AppVersion[] = "1.1.1";
 
 /// Updates from the GitHub releases, as JellyMax does: a public channel (the releases) and a beta
 /// channel (the pre-releases too), chosen in Paramètres → À propos

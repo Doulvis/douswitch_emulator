@@ -8,6 +8,8 @@
 #include <optional>
 
 #include <QElapsedTimer>
+#include <QHash>
+#include <QImage>
 #include <QPixmap>
 #include <QPointer>
 #include <QTimer>
@@ -59,6 +61,12 @@ struct MenuEntry {
     bool closes_menus = false;                 ///< back to the home screen once activated
     bool pops_page = false;                    ///< back to the page below once activated
 };
+
+/// A high resolution picture of a game, if there is one in the "covers" folder of the user
+/// directory (where the Douswitch launcher puts them): <kind>-<program id>.jpg or .png, kind
+/// "cover" being the square art the tiles and game pages show. A null image when there is none;
+/// the 256 px icon of the game is shown then.
+QImage GameArt(const QString& kind, u64 program_id);
 
 /// Turns a Qt menu (and its submenus) into console menu entries that trigger its actions
 QVector<MenuEntry> EntriesFromMenu(QMenu* menu);
@@ -125,6 +133,8 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    bool event(QEvent* event) override;
 
 private:
     enum class Zone { Top, Games };
@@ -174,6 +184,12 @@ private:
 
     // Painting
     double U() const;
+    /// Whether something moves (then every frame repaints; otherwise only the focus ring)
+    bool Animating() const;
+    /// The picture of a game's tile, rounded, at the size of a large tile in device pixels
+    const QPixmap& TileArt(const GameEntry& game);
+    /// The best picture of a game for a page: its cover if there is one, else its icon
+    QPixmap HeroArt(const GameEntry& game) const;
     void PaintBackground(QPainter& p);
     void PaintTopBar(QPainter& p);
     void PaintInfoCard(QPainter& p);
@@ -217,10 +233,17 @@ private:
     double shelf_offset = 0;
     QVector<double> tile_grow;
 
-    // Caches
-    QPixmap bg_cache;
-    u64 bg_cache_id = ~0ULL;
+    // Caches, in device pixels (sharp on a 4K screen or with a display scale)
+    QPixmap bg_cache;                  ///< the whole background: art and gradients
+    QString bg_cache_key;              ///< the game it shows (its path)
     QSize bg_cache_size;
+    qreal bg_cache_dpr = 0;
+    QHash<QString, QPixmap> tile_cache; ///< rounded tile pictures, by game path and icon
+    int tile_cache_side = 0;
+    mutable QHash<QString, QPixmap> avatar_cache; ///< by profile, read once
+    mutable QRect ring_dirty; ///< where the focus ring was painted (repainted when nothing moves)
+    qint64 last_full_paint = 0; ///< when nothing moves, the whole screen repaints once a second
+    int ring_frame = 0;
 
     // Mouse
     QVector<QPair<QRectF, Button>> hint_rects;

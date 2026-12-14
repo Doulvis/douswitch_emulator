@@ -13,8 +13,11 @@
 #include "core/hle/service/acc/profile_manager.h"
 #include "core/play_time_manager.h"
 
-#include <format>
 #include <algorithm>
+#include <filesystem>
+#include <format>
+#include <mutex>
+#include <system_error>
 
 namespace PlayTime {
 
@@ -30,6 +33,45 @@ std::optional<std::filesystem::path> GetCurrentUserPlayTimePath() {
            "playtime.bin";
 }
 
+std::filesystem::path WithSuffix(std::filesystem::path path, const char* suffix) {
+    path += suffix;
+    return path;
+}
+
+std::uintmax_t SizeOf(const std::filesystem::path& path) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    return ec ? 0 : size;
+}
+
+bool ExistsAt(const std::filesystem::path& path) {
+    std::error_code ec;
+    return std::filesystem::exists(path, ec);
+}
+
+/// Reads one play time file; false if it cannot be read or is not one (size, read error)
+[[nodiscard]] bool ReadElements(const std::filesystem::path& path, PlayTimeDatabase& out) {
+    const auto size = SizeOf(path);
+    if (size % sizeof(PlayTimeElement) != 0) {
+        return false;
+    }
+    std::vector<PlayTimeElement> elements(size / sizeof(PlayTimeElement));
+    if (!elements.empty()) {
+        Common::FS::IOFile file{path, Common::FS::FileAccessMode::Read,
+                                Common::FS::FileType::BinaryFile};
+        if (!file.IsOpen() || file.ReadSpan<PlayTimeElement>(elements) != elements.size()) {
+            return false;
+        }
+    }
+    out.clear();
+    for (const auto& [program_id, play_time] : elements) {
+        if (program_id != 0) {
+            out[program_id] = play_time;
+        }
+    }
+    return true;
+}
+
 [[nodiscard]] bool ReadPlayTimeFile(PlayTimeDatabase& out_play_time_db) {
     const auto filename = GetCurrentUserPlayTimePath();
 
@@ -39,46 +81,39 @@ std::optional<std::filesystem::path> GetCurrentUserPlayTimePath() {
     }
 
     out_play_time_db.clear();
+    const auto& path = filename.value();
+    const auto backup = WithSuffix(path, ".bak");
 
-    if (Common::FS::Exists(filename.value())) {
-        Common::FS::IOFile file{filename.value(), Common::FS::FileAccessMode::Read,
-                                Common::FS::FileType::BinaryFile};
-        if (!file.IsOpen()) {
-            LOG_ERROR(Frontend, "Failed to open play time file: {}",
-                      Common::FS::PathToUTF8String(filename.value()));
-            return false;
-        }
-
-        const size_t num_elements = file.GetSize() / sizeof(PlayTimeElement);
-        std::vector<PlayTimeElement> elements(num_elements);
-
-        if (file.ReadSpan<PlayTimeElement>(elements) != num_elements) {
-            return false;
-        }
-
-        for (const auto& [program_id, play_time] : elements) {
-            if (program_id != 0) {
-                out_play_time_db[program_id] = play_time;
-            }
-        }
+    if (!ExistsAt(path) && !ExistsAt(backup)) {
+        return true;
     }
-
-    return true;
+    // An empty file, with a backup beside it, is a write that did not end: the backup is
+    // the last complete one
+    const bool empty_with_backup = SizeOf(path) == 0 && SizeOf(backup) > 0;
+    if (ExistsAt(path) && !empty_with_backup && ReadElements(path, out_play_time_db)) {
+        return true;
+    }
+    if (ReadElements(backup, out_play_time_db) && !out_play_time_db.empty()) {
+        LOG_WARNING(Frontend, "Play time file unreadable or empty, its backup is used");
+        return true;
+    }
+    // Neither can be read: the file is kept aside, not written over with an empty database
+    if (ExistsAt(path)) {
+        std::error_code ec;
+        std::filesystem::rename(path, WithSuffix(path, ".unreadable"), ec);
+    }
+    return false;
 }
 
 [[nodiscard]] bool WritePlayTimeFile(const PlayTimeDatabase& play_time_db) {
+    // Saved by the play time thread and on exit: one at a time
+    static std::mutex write_mutex;
+    std::scoped_lock lock{write_mutex};
+
     const auto filename = GetCurrentUserPlayTimePath();
 
     if (!filename.has_value()) {
         LOG_ERROR(Frontend, "Failed to get current user path");
-        return false;
-    }
-
-    Common::FS::IOFile file{filename.value(), Common::FS::FileAccessMode::Write,
-                            Common::FS::FileType::BinaryFile};
-    if (!file.IsOpen()) {
-        LOG_ERROR(Frontend, "Failed to open play time file: {}",
-                  Common::FS::PathToUTF8String(filename.value()));
         return false;
     }
 
@@ -91,7 +126,43 @@ std::optional<std::filesystem::path> GetCurrentUserPlayTimePath() {
         }
     }
 
-    return file.WriteSpan<PlayTimeElement>(elements) == elements.size();
+    // Written beside, then put in place: the file was truncated first, so a stop at the wrong
+    // moment left it empty and every play time was lost
+    const auto& path = filename.value();
+    const auto temp = WithSuffix(path, ".tmp");
+    {
+        Common::FS::IOFile file{temp, Common::FS::FileAccessMode::Write,
+                                Common::FS::FileType::BinaryFile};
+        if (!file.IsOpen() || file.WriteSpan<PlayTimeElement>(elements) != elements.size() ||
+            !file.Flush()) {
+            LOG_ERROR(Frontend, "Failed to write play time file: {}",
+                      Common::FS::PathToUTF8String(temp));
+            return false;
+        }
+    }
+    std::error_code ec;
+    const auto backup = WithSuffix(path, ".bak");
+    if (SizeOf(path) > 0) {
+        std::filesystem::copy_file(path, backup, std::filesystem::copy_options::overwrite_existing,
+                                   ec);
+    }
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        // Replaced in place then (the file may be held open by another program a moment)
+        std::filesystem::remove(temp, ec);
+        Common::FS::IOFile file{path, Common::FS::FileAccessMode::Write,
+                                Common::FS::FileType::BinaryFile};
+        if (!file.IsOpen() || file.WriteSpan<PlayTimeElement>(elements) != elements.size()) {
+            LOG_ERROR(Frontend, "Failed to open play time file: {}",
+                      Common::FS::PathToUTF8String(path));
+            return false;
+        }
+    }
+    if (elements.empty()) {
+        // Every play time was reset on purpose: the backup must not bring them back
+        std::filesystem::remove(backup, ec);
+    }
+    return true;
 }
 
 } // namespace

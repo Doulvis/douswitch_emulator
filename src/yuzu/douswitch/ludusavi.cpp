@@ -16,6 +16,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
+#include <QTimer>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -56,9 +57,31 @@ void HideConsole(QProcess& process) {
 #ifdef _WIN32
     process.setCreateProcessArgumentsModifier(
         [](QProcess::CreateProcessArguments* args) { args->flags |= CREATE_NO_WINDOW; });
-#else
-    (void)process;
 #endif
+    // Ludusavi waits for its input to end before it answers some commands ("backups --api"
+    // never ended, and the interface stayed frozen 15 s, then showed no copy): give it none
+    process.setStandardInputFile(QProcess::nullDevice());
+}
+
+QHash<QString, QVector<Ludusavi::Backup>> ParseBackups(const QByteArray& out) {
+    QHash<QString, QVector<Ludusavi::Backup>> result;
+    const QJsonObject games = QJsonDocument::fromJson(out)[QStringLiteral("games")].toObject();
+    for (auto it = games.begin(); it != games.end(); ++it) {
+        QVector<Ludusavi::Backup> list;
+        for (const auto& item : it.value()[QStringLiteral("backups")].toArray()) {
+            Ludusavi::Backup backup;
+            backup.id = item[QStringLiteral("name")].toString();
+            backup.when = QDateTime::fromString(item[QStringLiteral("when")].toString(),
+                                                Qt::ISODateWithMs);
+            backup.locked = item[QStringLiteral("locked")].toBool();
+            backup.comment = item[QStringLiteral("comment")].toString();
+            list << backup;
+        }
+        std::sort(list.begin(), list.end(),
+                  [](const Ludusavi::Backup& a, const Ludusavi::Backup& b) { return a.when > b.when; });
+        result.insert(it.key(), list);
+    }
+    return result;
 }
 
 QString ErrorText(const QByteArray& out, const QByteArray& err) {
@@ -74,11 +97,21 @@ QString ErrorText(const QByteArray& out, const QByteArray& err) {
 
 Ludusavi::Ludusavi(QObject* parent) : QObject{parent} {
     Locate();
+    // Read in the background once the window is up, so that the saves menu has them at once
+    QTimer::singleShot(5000, this, [this] {
+        if (UISettings::values.douswitch_ludusavi.GetValue()) {
+            RefreshBackups({});
+        }
+    });
 }
 
 void Ludusavi::Locate() {
     executable.clear();
     version.clear();
+    backups_cache.clear();
+    backups_known = false;
+    backups_stale = true;
+    ForgetConfig();
 
     QStringList candidates;
     const QString chosen = QString::fromStdString(UISettings::values.douswitch_ludusavi_path.GetValue());
@@ -94,9 +127,12 @@ void Ludusavi::Locate() {
           QCoreApplication::applicationDirPath()}) {
         candidates << dir + QStringLiteral("/ludusavi.exe");
     }
-    // Extracted next to the downloads, as the release archive is (ludusavi-v0.30.0-win64/...)
-    for (const QString& base : QStringList{home + QStringLiteral("/Downloads"), home + QStringLiteral("/Desktop"),
-                                home + QStringLiteral("/Documents")}) {
+    // Extracted as the release archive is (ludusavi-v0.30.0-win64/...): next to the downloads,
+    // or moved to the programs
+    for (const QString& base :
+         QStringList{home + QStringLiteral("/Downloads"), home + QStringLiteral("/Desktop"),
+                     home + QStringLiteral("/Documents"), QStringLiteral("C:/Program Files"),
+                     QStringLiteral("C:/Program Files (x86)"), local + QStringLiteral("/Programs")}) {
         QDirIterator it(base, {QStringLiteral("ludusavi*")}, QDir::Dirs | QDir::NoDotAndDotDot);
         QStringList dirs;
         while (it.hasNext()) {
@@ -146,25 +182,34 @@ QByteArray Ludusavi::RunSync(const QStringList& args, bool* ok) {
 }
 
 void Ludusavi::RunAsync(const QStringList& args,
-                        std::function<void(int, QByteArray, QByteArray)> done) {
+                        std::function<void(int, QByteArray, QByteArray)> done,
+                        bool counts_as_busy) {
     auto* process = new QProcess(this);
     HideConsole(*process);
-    busy = true;
-    connect(process, &QProcess::finished, this, [this, process, done](int code, QProcess::ExitStatus status) {
-        busy = false;
-        const QByteArray out = process->readAllStandardOutput();
-        const QByteArray err = process->readAllStandardError();
-        process->deleteLater();
-        done(status == QProcess::NormalExit ? code : -1, out, err);
-    });
-    connect(process, &QProcess::errorOccurred, this, [this, process, done](QProcess::ProcessError error) {
-        if (error != QProcess::FailedToStart) {
-            return;
-        }
-        busy = false;
-        process->deleteLater();
-        done(-1, {}, tr("Impossible de lancer Ludusavi").toUtf8());
-    });
+    if (counts_as_busy) {
+        busy = true;
+    }
+    connect(process, &QProcess::finished, this,
+            [this, process, done, counts_as_busy](int code, QProcess::ExitStatus status) {
+                if (counts_as_busy) {
+                    busy = false;
+                }
+                const QByteArray out = process->readAllStandardOutput();
+                const QByteArray err = process->readAllStandardError();
+                process->deleteLater();
+                done(status == QProcess::NormalExit ? code : -1, out, err);
+            });
+    connect(process, &QProcess::errorOccurred, this,
+            [this, process, done, counts_as_busy](QProcess::ProcessError error) {
+                if (error != QProcess::FailedToStart) {
+                    return;
+                }
+                if (counts_as_busy) {
+                    busy = false;
+                }
+                process->deleteLater();
+                done(-1, {}, tr("Impossible de lancer Ludusavi").toUtf8());
+            });
     process->start(executable, args);
 }
 
@@ -240,11 +285,25 @@ QString Ludusavi::ConfigFile() {
     return ok ? path : QString{};
 }
 
-bool Ludusavi::IsRegistered() {
+QByteArray Ludusavi::ConfigJson() {
+    if (config_age.isValid() && config_age.elapsed() < 3000) {
+        return config_json;
+    }
     bool ok = false;
-    const auto json = QJsonDocument::fromJson(
-        RunSync({QStringLiteral("config"), QStringLiteral("show"), QStringLiteral("--api")}, &ok));
+    const QByteArray out =
+        RunSync({QStringLiteral("config"), QStringLiteral("show"), QStringLiteral("--api")}, &ok);
     if (!ok) {
+        config_age.invalidate();
+        return {};
+    }
+    config_json = out;
+    config_age.start();
+    return config_json;
+}
+
+bool Ludusavi::IsRegistered() {
+    const auto json = QJsonDocument::fromJson(ConfigJson());
+    if (json.isNull()) {
         return false;
     }
     const QString mine = SamePathKey(ManifestPath());
@@ -361,6 +420,8 @@ bool Ludusavi::SetRegistered(bool registered, QString& error) {
         error = tr("Impossible d'écrire %1").arg(path);
         return false;
     }
+    ForgetConfig();
+    backups_stale = true;
     if (IsRegistered() != registered) {
         error = tr("Ludusavi n'a pas pris en compte la modification");
         return false;
@@ -369,37 +430,52 @@ bool Ludusavi::SetRegistered(bool registered, QString& error) {
 }
 
 QString Ludusavi::BackupFolder() {
-    bool ok = false;
-    const auto json = QJsonDocument::fromJson(
-        RunSync({QStringLiteral("config"), QStringLiteral("show"), QStringLiteral("--api")}, &ok));
-    return ok ? json[QStringLiteral("backup")][QStringLiteral("path")].toString() : QString{};
+    const auto json = QJsonDocument::fromJson(ConfigJson());
+    return json.isNull() ? QString{} : json[QStringLiteral("backup")][QStringLiteral("path")].toString();
 }
 
-QHash<QString, QVector<Ludusavi::Backup>> Ludusavi::ListBackups() {
-    QHash<QString, QVector<Backup>> result;
+bool Ludusavi::RefreshBackups(std::function<void()> done) {
+    if (backups_age.isValid() && backups_age.elapsed() > 30000) {
+        backups_stale = true;
+    }
+    if (!Found() || !backups_stale) {
+        return false;
+    }
+    if (backups_reading) {
+        // Already under way: its callers are told (the menu asks again on each repaint)
+        return true;
+    }
+    if (done) {
+        backups_waiting.push_back(std::move(done));
+    }
     const QString folder = BackupFolder();
-    if (folder.isEmpty()) {
-        return result;
-    }
-    bool ok = false;
-    const auto json = QJsonDocument::fromJson(
-        RunSync({QStringLiteral("backups"), QStringLiteral("--api"), QStringLiteral("--path"), folder}, &ok));
-    const QJsonObject games = json[QStringLiteral("games")].toObject();
-    for (auto it = games.begin(); it != games.end(); ++it) {
-        QVector<Backup> list;
-        for (const auto& item : it.value()[QStringLiteral("backups")].toArray()) {
-            Backup backup;
-            backup.id = item[QStringLiteral("name")].toString();
-            backup.when = QDateTime::fromString(item[QStringLiteral("when")].toString(), Qt::ISODateWithMs);
-            backup.locked = item[QStringLiteral("locked")].toBool();
-            backup.comment = item[QStringLiteral("comment")].toString();
-            list << backup;
+    const auto finish = [this](QHash<QString, QVector<Backup>> result, bool ok) {
+        backups_reading = false;
+        if (ok) {
+            backups_cache = std::move(result);
         }
-        std::sort(list.begin(), list.end(),
-                  [](const Backup& a, const Backup& b) { return a.when > b.when; });
-        result.insert(it.key(), list);
+        // Read, or failed: not asked again on every repaint of the menu either way
+        backups_known = true;
+        backups_stale = false;
+        backups_age.start();
+        auto waiting = std::move(backups_waiting);
+        backups_waiting.clear();
+        for (auto& callback : waiting) {
+            callback();
+        }
+    };
+    if (folder.isEmpty()) {
+        finish({}, false);
+        return true;
     }
-    return result;
+    backups_reading = true;
+    RunAsync(
+        {QStringLiteral("backups"), QStringLiteral("--api"), QStringLiteral("--path"), folder},
+        [finish](int code, const QByteArray& out, const QByteArray&) {
+            finish(ParseBackups(out), code == 0);
+        },
+        false);
+    return true;
 }
 
 void Ludusavi::BackUp(const QStringList& games, Done done) {
@@ -412,7 +488,8 @@ void Ludusavi::BackUp(const QStringList& games, Done done) {
                      QStringLiteral("--force"), QStringLiteral("--api"), QStringLiteral("--path"),
                      folder};
     args << games;
-    RunAsync(args, [games, done](int code, const QByteArray& out, const QByteArray& err) {
+    RunAsync(args, [this, games, done](int code, const QByteArray& out, const QByteArray& err) {
+        backups_stale = true;
         const auto json = QJsonDocument::fromJson(out);
         if (code != 0 && json.isNull()) {
             done(false, ErrorText(out, err));
@@ -454,7 +531,8 @@ void Ludusavi::Restore(const QString& name, const QString& backup_id, Done done)
         args << QStringLiteral("--backup") << backup_id;
     }
     args << name;
-    RunAsync(args, [done](int code, const QByteArray& out, const QByteArray& err) {
+    RunAsync(args, [this, done](int code, const QByteArray& out, const QByteArray& err) {
+        backups_stale = true;
         const auto json = QJsonDocument::fromJson(out);
         if (code != 0) {
             done(false, ErrorText(out, err));

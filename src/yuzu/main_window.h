@@ -816,6 +816,8 @@ private:
     void OnDouswitchEmulationStopped();
     QAction* action_console_mode = nullptr;
     bool console_was_maximized = true;
+    /// The game started in the window the console had already put full screen: it stayed so
+    bool douswitch_game_kept_fullscreen = false;
     /// Under gamescope, makes a window fill the screen (see the definition)
     void FitToScreenUnderGamescope(QWidget* window);
     void RenderControllerOverlay();

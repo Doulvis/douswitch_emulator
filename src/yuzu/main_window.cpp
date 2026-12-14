@@ -8095,7 +8095,14 @@ bool MainWindow::OnShutdownBegin() {
     }
 
     if (ui->action_Fullscreen->isChecked() && !closing) {
-        HideFullscreen();
+        if (douswitch_game_kept_fullscreen && UISettings::values.douswitch_console.GetValue() &&
+            UISettings::values.douswitch_fullscreen.GetValue()) {
+            // The console comes back full screen: leaving it only to enter it again made the
+            // window blink and show the menu bar for a moment
+            douswitch_game_kept_fullscreen = false;
+        } else {
+            HideFullscreen();
+        }
     }
 
     AllowOSSleep();
@@ -9277,6 +9284,18 @@ void MainWindow::ShowFullscreen() {
     };
 
     if (ui->action_Single_Window_Mode->isChecked()) {
+        if (isFullScreen()) {
+            // Already full screen (the Douswitch console puts it so): going borderless left
+            // that state, and Windows gave the window back its windowed size, so the game
+            // started in a window. It stays as it is.
+            douswitch_game_kept_fullscreen = true;
+            ui->menubar->hide();
+            statusBar()->hide();
+            raise();
+            activateWindow();
+            return;
+        }
+        douswitch_game_kept_fullscreen = false;
         UISettings::values.geometry = saveGeometry();
 
         ui->menubar->hide();
@@ -9290,6 +9309,21 @@ void MainWindow::ShowFullscreen() {
 }
 
 void MainWindow::HideFullscreen() {
+    if (ui->action_Single_Window_Mode->isChecked() && douswitch_game_kept_fullscreen) {
+        // Left during the game: back to a window, without the geometry saved for the
+        // borderless mode (there is none)
+        douswitch_game_kept_fullscreen = false;
+        if (console_was_maximized) {
+            showMaximized();
+        } else {
+            showNormal();
+        }
+        if (!UISettings::values.douswitch_console.GetValue()) {
+            statusBar()->setVisible(ui->action_Show_Status_Bar->isChecked());
+            ui->menubar->show();
+        }
+        return;
+    }
     if (ui->action_Single_Window_Mode->isChecked()) {
         if (UsingExclusiveFullscreen()) {
             showNormal();

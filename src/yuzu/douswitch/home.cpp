@@ -6,6 +6,8 @@
 
 #include <QAction>
 #include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
 #include <QKeyEvent>
 #include <QLinearGradient>
 #include <QMenu>
@@ -231,6 +233,35 @@ QString UserName(const Service::Account::ProfileManager& manager, Common::UUID u
 
 } // namespace
 
+QImage GameArt(const QString& kind, u64 program_id) {
+    // Where each picture is, looked for once (the pictures are not kept: the tiles keep
+    // their own scaled copy)
+    static QHash<QString, QString> found;
+    if (program_id == 0) {
+        return {};
+    }
+    const QString name =
+        kind + QLatin1Char('-') +
+        QStringLiteral("%1").arg(program_id, 16, 16, QLatin1Char('0')).toUpper();
+    auto it = found.constFind(name);
+    if (it == found.constEnd()) {
+        const QString dir = QDir::fromNativeSeparators(
+            QString::fromStdString(Common::FS::PathToUTF8String(
+                Common::FS::GetEdenPath(Common::FS::EdenPath::EdenDir) / "covers")));
+        QString file;
+        for (const auto* ext : {"jpg", "png", "jpeg", "webp"}) {
+            const QString candidate =
+                dir + QLatin1Char('/') + name + QLatin1Char('.') + QLatin1String(ext);
+            if (QFileInfo::exists(candidate)) {
+                file = candidate;
+                break;
+            }
+        }
+        it = found.insert(name, file);
+    }
+    return it.value().isEmpty() ? QImage{} : QImage{it.value()};
+}
+
 QString CleanMenuText(QString text) {
     const auto tab = text.indexOf(QLatin1Char('\t'));
     if (tab >= 0) {
@@ -433,7 +464,13 @@ void Home::Reload() {
     if (games.isEmpty()) {
         zone = Zone::Top;
     }
-    bg_cache_id = ~0ULL;
+    // The pictures may have changed (an update installed, an avatar chosen); the tiles are
+    // kept by icon, so those that did not change are not scaled again
+    bg_cache = QPixmap{};
+    avatar_cache.clear();
+    if (tile_cache.size() > games.size() * 2) {
+        tile_cache.clear();
+    }
     update();
 }
 
@@ -460,8 +497,30 @@ void Home::hideEvent(QHideEvent* event) {
     frame_timer.stop();
 }
 
+void Home::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    // Built again at the new size on the next paint
+    bg_cache = QPixmap{};
+    update();
+}
+
 double Home::U() const {
     return height() / 54.0;
+}
+
+bool Home::Animating() const {
+    if (capturing || !busy_text.isEmpty() || !toast_text.isEmpty()) {
+        return true;
+    }
+    if (shelf_offset != game_index) {
+        return true;
+    }
+    for (int i = 0; i < tile_grow.size(); ++i) {
+        if (tile_grow[i] != (i == game_index ? 1.0 : 0.0)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Home::Tick() {
@@ -470,10 +529,16 @@ void Home::Tick() {
     last_tick = now;
     top_index = std::min(top_index, TopCount() - 1);
     const double k = std::min(1.0, dt * 14.0);
-    shelf_offset += (game_index - shelf_offset) * k;
+    // Close enough: the value lands, so that the screen stops being painted again
+    const auto approach = [k](double& value, double target) {
+        value += (target - value) * k;
+        if (std::abs(target - value) < 0.002) {
+            value = target;
+        }
+    };
+    approach(shelf_offset, game_index);
     for (int i = 0; i < tile_grow.size(); ++i) {
-        const double target = i == game_index ? 1.0 : 0.0;
-        tile_grow[i] += (target - tile_grow[i]) * k;
+        approach(tile_grow[i], i == game_index ? 1.0 : 0.0);
     }
     for (auto& page : pages) {
         const int visible = PageVisibleRows();
@@ -485,8 +550,27 @@ void Home::Tick() {
         }
         page.scroll = std::round(target);
     }
-    if (isActiveWindow()) {
+
+    // Painting the whole screen 60 times a second costs a lot, even more in 4K. Only what
+    // moves is painted again: everything while something slides or fades, otherwise the
+    // pulsing focus ring alone, and the whole screen once a second (clock, controller,
+    // states of the menu entries)
+    const QWidget* top = window();
+    if (!isVisible() || (top && top->isMinimized())) {
+        return;
+    }
+    if (Animating()) {
+        last_full_paint = now;
         update();
+        return;
+    }
+    if (now - last_full_paint >= 1000) {
+        last_full_paint = now;
+        update();
+        return;
+    }
+    if (isActiveWindow() && !ring_dirty.isEmpty() && (++ring_frame & 1) == 0) {
+        update(ring_dirty);
     }
 }
 
@@ -578,7 +662,7 @@ void Home::OpenGameMenu(const GameEntry& game) {
     }
     sub << (game.play_time > 0 ? FormatPlayTime(game.play_time) : tr("Jamais joué"));
     page.subtitle = sub.join(QStringLiteral("  ·  "));
-    page.hero = game.icon;
+    page.hero = HeroArt(game);
 
     MenuEntry start;
     start.label = tr("Démarrer");
@@ -841,6 +925,32 @@ QVector<Home::Hint> Home::CurrentHints() const {
 
 // ---------------------------------------------------------------- Keyboard and mouse
 
+bool Home::event(QEvent* event) {
+    // The window's shortcuts would take these keys first (Échap is "Quitter le plein écran"):
+    // in the console, without a modifier, they are its buttons
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        if ((key->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier) {
+            switch (key->key()) {
+            case Qt::Key_Escape:
+            case Qt::Key_Backspace:
+            case Qt::Key_Return:
+            case Qt::Key_Enter:
+            case Qt::Key_Space:
+            case Qt::Key_Left:
+            case Qt::Key_Right:
+            case Qt::Key_Up:
+            case Qt::Key_Down:
+                event->accept();
+                return true;
+            default:
+                break;
+            }
+        }
+    }
+    return QWidget::event(event);
+}
+
 void Home::keyPressEvent(QKeyEvent* event) {
     std::optional<Button> button;
     switch (event->key()) {
@@ -907,6 +1017,7 @@ void Home::mouseMoveEvent(QMouseEvent* event) {
                 if (i != page.index) {
                     Play(Sound::Move);
                     page.index = i;
+                    update();
                 }
                 return;
             }
@@ -917,6 +1028,7 @@ void Home::mouseMoveEvent(QMouseEvent* event) {
         if (TopItemRect(i).contains(pos)) {
             if (i != top_index || zone != Zone::Top) {
                 SelectTop(i);
+                update();
             }
             return;
         }
@@ -995,7 +1107,69 @@ void Home::wheelEvent(QWheelEvent* event) {
 
 QPixmap Home::CurrentAvatar() const {
     const auto uuid = profile_manager.GetUser(Settings::values.current_user.GetValue());
-    return uuid ? AvatarFor(*uuid) : QPixmap{};
+    if (!uuid) {
+        return {};
+    }
+    // Painted on every frame: read from the disk once, not each time
+    const QString key = QString::fromStdString(uuid->FormattedString());
+    auto it = avatar_cache.constFind(key);
+    if (it == avatar_cache.constEnd()) {
+        it = avatar_cache.insert(key, AvatarFor(*uuid));
+    }
+    return it.value();
+}
+
+const QPixmap& Home::TileArt(const GameEntry& game) {
+    const qreal dpr = devicePixelRatioF();
+    const int side = std::max(1, static_cast<int>(std::lround(TileL * U() * dpr)));
+    if (side != tile_cache_side) {
+        tile_cache.clear();
+        tile_cache_side = side;
+    }
+    const QString key = game.path + QLatin1Char('|') + QString::number(game.icon.cacheKey());
+    auto it = tile_cache.constFind(key);
+    if (it != tile_cache.constEnd()) {
+        return it.value();
+    }
+    // The large cover if there is one (sharp in 4K), else the 256 px icon of the game
+    QImage source = GameArt(QStringLiteral("cover"), game.program_id);
+    if (source.isNull()) {
+        source = game.icon.toImage();
+    }
+    QPixmap art;
+    if (!source.isNull()) {
+        const QImage scaled = source.scaled(side, side, Qt::KeepAspectRatioByExpanding,
+                                            Qt::SmoothTransformation);
+        // Rounded once here, antialiased, instead of clipping it on every frame
+        QImage canvas(side, side, QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(Qt::transparent);
+        QPainter c{&canvas};
+        c.setRenderHint(QPainter::Antialiasing);
+        c.setPen(Qt::NoPen);
+        c.setBrush(Qt::white);
+        const double radius = TileRadius * U() * dpr;
+        c.drawRoundedRect(QRectF(0, 0, side, side), radius, radius);
+        c.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        c.drawImage(QPointF((side - scaled.width()) / 2.0, (side - scaled.height()) / 2.0),
+                    scaled);
+        c.end();
+        art = QPixmap::fromImage(canvas);
+        art.setDevicePixelRatio(dpr);
+    }
+    return *tile_cache.insert(key, art);
+}
+
+QPixmap Home::HeroArt(const GameEntry& game) const {
+    const QImage cover = GameArt(QStringLiteral("cover"), game.program_id);
+    if (cover.isNull()) {
+        return game.icon;
+    }
+    const qreal dpr = devicePixelRatioF();
+    const int side = std::max(1, static_cast<int>(std::lround(18 * U() * dpr)));
+    QPixmap art = QPixmap::fromImage(
+        cover.scaled(side, side, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+    art.setDevicePixelRatio(dpr);
+    return art;
 }
 
 QString Home::CurrentUserName() const {
@@ -1030,51 +1204,58 @@ void Home::PaintRing(QPainter& p, const QRectF& rect, double radius) const {
     const double out = 0.36 * u;
     p.drawRoundedRect(rect.adjusted(-out, -out, out, out), radius + out, radius + out);
     p.restore();
+    // What to paint again when only the ring pulses (glow and pen width included)
+    const double reach = (0.5 + 0.35 * 3) * u + 0.45 * u + 2;
+    ring_dirty |= p.transform()
+                      .mapRect(rect.adjusted(-reach, -reach, reach, reach))
+                      .toAlignedRect();
 }
 
 void Home::PaintBackground(QPainter& p) {
-    p.fillRect(rect(), Bg);
-    if (games.isEmpty() || game_index >= games.size()) {
-        return;
-    }
-    const auto& game = games[game_index];
-    if (bg_cache_id != game.program_id || bg_cache_size != size()) {
-        bg_cache_id = game.program_id;
+    const bool has_game = !games.isEmpty() && game_index < games.size();
+    const QString key = has_game ? games[game_index].path : QString{};
+    const qreal dpr = devicePixelRatioF();
+    // The background (blurred art of the game and the two shades over it) is built once per
+    // game and size, in device pixels, then copied: building it on every frame cost a lot
+    if (bg_cache.isNull() || bg_cache_key != key || bg_cache_size != size() ||
+        bg_cache_dpr != dpr) {
+        bg_cache_key = key;
         bg_cache_size = size();
-        if (game.icon.isNull()) {
-            bg_cache = QPixmap{};
-        } else {
+        bg_cache_dpr = dpr;
+        bg_cache = QPixmap(std::max(1, static_cast<int>(std::lround(width() * dpr))),
+                           std::max(1, static_cast<int>(std::lround(height() * dpr))));
+        bg_cache.setDevicePixelRatio(dpr);
+        bg_cache.fill(Bg);
+        QPainter c{&bg_cache};
+        c.setRenderHint(QPainter::SmoothPixmapTransform);
+        if (has_game && !games[game_index].icon.isNull()) {
             // Very small, then very large: a cheap and smooth blur
-            const QImage tiny = game.icon.toImage().scaled(12, 12, Qt::IgnoreAspectRatio,
-                                                           Qt::SmoothTransformation);
-            const int side = std::max(width(), height()) * 6 / 5;
-            QImage big = tiny.scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-            bg_cache = QPixmap::fromImage(big);
+            const QImage tiny = games[game_index].icon.toImage().scaled(
+                12, 12, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            const double side = std::max(width(), height()) * 1.2;
+            c.setOpacity(0.55);
+            c.drawImage(QRectF((width() - side) / 2.0, (height() - side) / 2.0, side, side), tiny);
+            c.setOpacity(1.0);
+        }
+        if (has_game) {
+            QLinearGradient horizontal(0, 0, width(), 0);
+            QColor shade = Bg;
+            shade.setAlphaF(0.95);
+            horizontal.setColorAt(0, shade);
+            shade.setAlphaF(0.6);
+            horizontal.setColorAt(0.45, shade);
+            shade.setAlphaF(0.15);
+            horizontal.setColorAt(1, shade);
+            c.fillRect(rect(), horizontal);
+            QLinearGradient vertical(0, height(), 0, height() * 0.55);
+            shade.setAlphaF(1);
+            vertical.setColorAt(0, shade);
+            shade.setAlphaF(0);
+            vertical.setColorAt(1, shade);
+            c.fillRect(rect(), vertical);
         }
     }
-    if (!bg_cache.isNull()) {
-        p.save();
-        p.setOpacity(0.55);
-        p.drawPixmap(QPointF((width() - bg_cache.width()) / 2.0,
-                             (height() - bg_cache.height()) / 2.0),
-                     bg_cache);
-        p.restore();
-    }
-    QLinearGradient horizontal(0, 0, width(), 0);
-    QColor c = Bg;
-    c.setAlphaF(0.95);
-    horizontal.setColorAt(0, c);
-    c.setAlphaF(0.6);
-    horizontal.setColorAt(0.45, c);
-    c.setAlphaF(0.15);
-    horizontal.setColorAt(1, c);
-    p.fillRect(rect(), horizontal);
-    QLinearGradient vertical(0, height(), 0, height() * 0.55);
-    c.setAlphaF(1);
-    vertical.setColorAt(0, c);
-    c.setAlphaF(0);
-    vertical.setColorAt(1, c);
-    p.fillRect(rect(), vertical);
+    p.drawPixmap(0, 0, bg_cache);
 }
 
 QRectF Home::TopItemRect(int index) const {
@@ -1273,14 +1454,14 @@ void Home::PaintShelf(QPainter& p) {
         p.setPen(Qt::NoPen);
         p.setBrush(QColor(0, 0, 0, 90));
         p.drawRoundedRect(r.translated(0, 0.5 * u), radius, radius);
-        const QPainterPath path = Rounded(r, radius);
-        p.fillPath(path, TileBg);
         const auto& game = games[i];
-        if (!game.icon.isNull()) {
-            p.setClipPath(path);
-            p.drawPixmap(r.toRect(), game.icon);
-            p.setClipping(false);
+        const QPixmap& art = TileArt(game);
+        if (!art.isNull()) {
+            // Already rounded, at the size of a large tile in device pixels
+            p.drawPixmap(r, art, QRectF(art.rect()));
         } else {
+            p.setBrush(TileBg);
+            p.drawRoundedRect(r, radius, radius);
             p.setPen(TextColor);
             p.setFont(Font(1.4 * u, QFont::Bold));
             p.drawText(r.adjusted(u, u, -u, -u), Qt::AlignCenter | Qt::TextWordWrap, game.title);
@@ -1470,6 +1651,7 @@ void Home::PaintPage(QPainter& p, Page& page) {
 }
 
 void Home::paintEvent(QPaintEvent*) {
+    ring_dirty = QRect{};
     QPainter p{this};
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
